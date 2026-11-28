@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3efe7">
+  <meta name="color-scheme" content="light">
+  <title>Cardstock · Flashcard studio</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Cardstock home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none">
+            <rect x="5.2" y="8.5" width="23" height="22" rx="4.5" transform="rotate(-7 5.2 8.5)" stroke="currentColor" stroke-width="1.5" opacity=".55"/>
+            <rect x="9.8" y="5.5" width="21" height="24" rx="4.5" fill="currentColor"/>
+            <path d="M15.5 13.2h9.4M15.5 17.5h7M15.5 21.8h9.4" stroke="#f7f2e7" stroke-width="1.35" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-type">
+          <span class="brand-name">Cardstock</span>
+          <span class="brand-tagline">a studio for words</span>
+        </span>
+      </a>
+
+      <div class="topbar-right">
+        <span class="save-state" id="saveState" aria-live="polite"><i></i> Saved locally</span>
+        <button class="btn btn-quiet" type="button" id="settingsBtn">
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="M3.2 5.2A1.7 1.7 0 0 1 4.9 3.5h10.2a1.7 1.7 0 0 1 1.7 1.7v9.6a1.7 1.7 0 0 1-1.7 1.7H4.9a1.7 1.7 0 0 1-1.7-1.7V5.2Z" stroke="currentColor" stroke-width="1.3"/><path d="M6.2 7.2h7.6M6.2 10h5.2M6.2 12.8h6.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          Dictionary
+        </button>
+        <div class="menu-wrap">
+          <button class="btn btn-quiet" type="button" id="exportBtn" aria-haspopup="menu" aria-expanded="false">
+            Export
+            <svg class="chevron" aria-hidden="true" viewBox="0 0 12 12" fill="none"><path d="m3 4.5 3 3 3-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="popover-menu export-menu" id="exportMenu" role="menu" hidden>
+            <button type="button" role="menuitem" data-export="print">
+              <span>Print / Save PDF</span><kbd>⌘P</kbd>
+            </button>
+            <button type="button" role="menuitem" data-export="csv">
+              <span>Download deck as CSV</span>
+              <svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M8 2v8m0 0 3-3m-3 3L5 7M3 12.5h10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button type="button" role="menuitem" data-export="json">
+              <span>Download deck as JSON</span>
+              <svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M8 2v8m0 0 3-3m-3 3L5 7M3 12.5h10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button type="button" role="menuitem" data-export="backup">
+              <span>Back up all decks</span>
+              <svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M8 2v8m0 0 3-3m-3 3L5 7M3 12.5h10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button type="button" role="menuitem" data-export="html">
+              <span>Download printable HTML</span>
+              <svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M8 2v8m0 0 3-3m-3 3L5 7M3 12.5h10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <span class="menu-rule"></span>
+            <button type="button" role="menuitem" data-export="import">
+              <span>Import CSV or JSON…</span>
+              <svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M8 10V2m0 0L5 5m3-3 3 3M3 9.5v3a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+        </div>
+        <button class="btn btn-primary" type="button" id="newCardBtn">
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          New card
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <section class="sidebar-section decks-section">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Library</span>
+              <h2>Decks</h2>
+            </div>
+            <button class="icon-btn" type="button" id="addDeckBtn" aria-label="Create a new deck" title="New deck">
+              <svg aria-hidden="true" viewBox="0 0 18 18" fill="none"><path d="M9 3.2v11.6M3.2 9h11.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+          <div class="deck-list" id="deckList"></div>
+          <button class="import-link" type="button" id="importBtn">
+            <svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M8 2v8m0 0 3-3m-3 3L5 7M3 12.5h10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Import a word list
+          </button>
+        </section>
+
+        <section class="sidebar-section maker-section">
+          <span class="eyebrow">Quick make</span>
+          <h2>Word list <span class="arrow">→</span> deck.</h2>
+          <p class="maker-intro">Paste a list and Cardstock will pull definitions, similar words and opposites for each one.</p>
+          <label class="sr-only" for="wordInput">Words to add</label>
+          <textarea id="wordInput" rows="5" spellcheck="false" placeholder="serendipity&#10;ephemeral&#10;resilient"></textarea>
+          <div class="word-input-meta">
+            <span id="wordCount">0 words</span>
+            <span>one per line, or commas</span>
+          </div>
+          <label class="source-field" for="sourceSelect">
+            <span>Definitions from</span>
+            <select id="sourceSelect">
+              <option value="auto">Auto</option>
+              <option value="wiktionary">Wiktionary (free)</option>
+              <option value="mw">Merriam-Webster</option>
+            </select>
+          </label>
+          <button class="btn btn-accent btn-wide" type="button" id="generateBtn">
+            <span id="generateLabel">Make flashcards</span>
+            <kbd>⌘↵</kbd>
+          </button>
+          <div class="batch-progress" id="batchProgress" hidden>
+            <div class="batch-copy">
+              <span id="batchLabel">Looking up words…</span>
+              <span id="batchCount">0 / 0</span>
+            </div>
+            <div class="progress-track"><span id="batchBar"></span></div>
+            <div class="batch-foot">
+              <span id="batchDetail">Starting…</span>
+              <button type="button" class="text-button" id="batchStop">Stop</button>
+            </div>
+          </div>
+          <p class="source-hint" id="sourceHint">Definitions are checked against a real dictionary. Review each card before printing.</p>
+        </section>
+      </aside>
+
+      <main class="main">
+        <section class="deck-head">
+          <div class="deck-heading">
+            <span class="eyebrow">Deck</span>
+            <div class="deck-title-wrap">
+              <label class="sr-only" for="deckTitle">Deck name</label>
+              <input id="deckTitle" class="deck-title" value="My first deck" autocomplete="off" spellcheck="false">
+              <span class="title-pencil" aria-hidden="true">
+                <svg viewBox="0 0 16 16" fill="none"><path d="m10.8 2.8 2.4 2.4L5.1 13.3l-3.1.7.7-3.1 8.1-8.1Z" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round"/><path d="m9.3 4.3 2.4 2.4" stroke="currentColor" stroke-width="1.15"/></svg>
+              </span>
+            </div>
+            <div class="deck-meta" id="deckMeta">0 cards</div>
+          </div>
+          <div class="deck-actions">
+            <button class="btn btn-outline" type="button" id="printDeckBtn">
+              <svg aria-hidden="true" viewBox="0 0 18 18" fill="none"><path d="M5.2 6.5V3.2h7.6v3.3M5.2 13.2H3.6a1.2 1.2 0 0 1-1.2-1.2V7.7a1.2 1.2 0 0 1 1.2-1.2h10.8a1.2 1.2 0 0 1 1.2 1.2V12a1.2 1.2 0 0 1-1.2 1.2h-1.6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><rect x="5.2" y="10.5" width="7.6" height="4.6" rx="1" stroke="currentColor" stroke-width="1.2"/></svg>
+              Print cards
+            </button>
+            <div class="menu-wrap">
+              <button class="btn btn-icon" type="button" id="deckMenuBtn" aria-label="Deck actions" aria-haspopup="menu" aria-expanded="false">
+                <svg aria-hidden="true" viewBox="0 0 18 18" fill="currentColor"><circle cx="4" cy="9" r="1.25"/><circle cx="9" cy="9" r="1.25"/><circle cx="14" cy="9" r="1.25"/></svg>
+              </button>
+              <div class="popover-menu deck-menu" id="deckMenu" role="menu" hidden>
+                <button type="button" role="menuitem" data-deck-action="duplicate">
+                  <span>Duplicate deck</span>
+                  <svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><rect x="5" y="5" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.2"/><path d="M3 10.5V4a1 1 0 0 1 1-1h6.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+                </button>
+                <button type="button" role="menuitem" data-deck-action="export-csv">
+                  <span>Download CSV</span>
+                  <svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M8 2v8m0 0 3-3m-3 3L5 7M3 12.5h10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <span class="menu-rule"></span>
+                <button type="button" role="menuitem" class="danger" data-deck-action="delete">
+                  <span>Delete deck</span>
+                  <svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M3 4.5h10M6.2 4.5V3h3.6v1.5M4.4 4.5l.6 8a1 1 0 0 0 1 .9h4a1 1 0 0 0 1-.9l.6-8M6.7 7.3v3.4M9.3 7.3v3.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="toolbar">
+          <div class="filter-group" role="group" aria-label="Filter cards">
+            <button type="button" class="filter is-active" data-filter="all" aria-pressed="true">All <span id="countAll">0</span></button>
+            <button type="button" class="filter" data-filter="defined" aria-pressed="false">Defined <span id="countDefined">0</span></button>
+            <button type="button" class="filter" data-filter="missing" aria-pressed="false">To define <span id="countMissing">0</span></button>
+          </div>
+          <div class="toolbar-tools">
+            <button type="button" class="btn btn-quiet btn-small" id="retryMissingBtn" hidden>Retry missing</button>
+            <label class="search-field" for="searchInput">
+              <svg aria-hidden="true" viewBox="0 0 18 18" fill="none"><circle cx="8" cy="8" r="4.7" stroke="currentColor" stroke-width="1.3"/><path d="m11.5 11.5 3 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              <input type="search" id="searchInput" placeholder="Search cards" autocomplete="off" spellcheck="false">
+            </label>
+            <label class="sort-field" for="sortSelect">
+              <span class="sr-only">Sort cards</span>
+              <select id="sortSelect">
+                <option value="order">Deck order</option>
+                <option value="az">A–Z</option>
+                <option value="za">Z–A</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section class="content">
+          <div class="card-grid" id="cardGrid" role="list"></div>
+
+          <div class="empty-state" id="emptyState" hidden>
+            <div class="empty-art" aria-hidden="true">
+              <span class="empty-card back-card"></span>
+              <span class="empty-card front-card">
+                <span class="empty-card-word">word</span>
+                <span class="empty-card-line"></span>
+                <span class="empty-card-line short"></span>
+              </span>
+              <span class="empty-dot dot-one"></span>
+              <span class="empty-dot dot-two"></span>
+            </div>
+            <span class="eyebrow">A fresh deck</span>
+            <h2>Start with a few good words.</h2>
+            <p>Paste a list in the sidebar, or borrow one of these to see how Cardstock works.</p>
+            <div class="sample-row">
+              <span>Try</span>
+              <button type="button" class="sample-chip" data-sample-word="serendipity">serendipity</button>
+              <button type="button" class="sample-chip" data-sample-word="ephemeral">ephemeral</button>
+              <button type="button" class="sample-chip" data-sample-word="resilient">resilient</button>
+            </div>
+            <div class="empty-steps">
+              <span><b>1</b> Add words</span>
+              <i></i>
+              <span><b>2</b> Review senses</span>
+              <i></i>
+              <span><b>3</b> Print &amp; cut</span>
+            </div>
+          </div>
+
+          <div class="no-results" id="noResults" hidden>
+            <span class="eyebrow">Nothing here</span>
+            <h2>No cards match.</h2>
+            <p>Try a different filter or clear your search.</p>
+            <button type="button" class="btn btn-outline" id="clearFiltersBtn">Show all cards</button>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Card editor -->
+  <div class="modal-layer" id="editorModal" hidden>
+    <div class="modal-scrim" data-close-modal="editor"></div>
+    <div class="modal editor-modal" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
+      <header class="editor-header">
+        <div>
+          <span class="eyebrow" id="editorKicker">Card details</span>
+          <h2 id="editorTitle">Edit card</h2>
+        </div>
+        <div class="editor-header-actions">
+          <button class="btn btn-quiet btn-small danger-text" type="button" id="editorDeleteBtn">Delete card</button>
+          <button class="btn btn-ghost" type="button" data-close-modal="editor">Cancel</button>
+          <button class="btn btn-primary" type="button" id="editorSaveBtn">Save card</button>
+          <button class="icon-btn" type="button" data-close-modal="editor" aria-label="Close editor">
+            <svg aria-hidden="true" viewBox="0 0 18 18" fill="none"><path d="m4.5 4.5 9 9m0-9-9 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </header>
+      <div class="editor-layout">
+        <aside class="editor-preview-pane">
+          <span class="pane-label">Card preview</span>
+          <div class="editor-preview-card">
+            <div class="ep-head">
+              <span id="epSource">Manual</span>
+              <span id="epIndex">—</span>
+            </div>
+            <div class="ep-center">
+              <div class="ep-word" id="epWord">word</div>
+              <div class="ep-phon" id="epPhon"></div>
+              <div class="ep-pos" id="epPos"></div>
+            </div>
+            <div class="ep-rule"></div>
+            <div class="ep-def" id="epDef">The definition will appear here.</div>
+            <div class="ep-lists" id="epLists"></div>
+          </div>
+          <div class="preview-source" id="editorSourceLine">Custom card</div>
+        </aside>
+
+        <div class="editor-form">
+          <div class="form-row form-row-2">
+            <label class="field" for="efTerm">
+              <span>Word</span>
+              <input id="efTerm" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. serendipity">
+            </label>
+            <label class="field" for="efPos">
+              <span>Part of speech</span>
+              <input id="efPos" type="text" list="posOptions" autocomplete="off" spellcheck="false" placeholder="noun, adjective…">
+            </label>
+          </div>
+          <datalist id="posOptions">
+            <option value="noun"></option>
+            <option value="verb"></option>
+            <option value="adjective"></option>
+            <option value="adverb"></option>
+            <option value="pronoun"></option>
+            <option value="preposition"></option>
+            <option value="conjunction"></option>
+            <option value="interjection"></option>
+            <option value="phrase"></option>
+            <option value="proper noun"></option>
+          </datalist>
+
+          <label class="field" for="efPhonetic">
+            <span>Pronunciation <em>optional</em></span>
+            <input id="efPhonetic" type="text" autocomplete="off" spellcheck="false" placeholder="/ˌserənˈdɪpəti/">
+          </label>
+
+          <div class="lookup-row">
+            <label class="field" for="editorSource">
+              <span>Find a definition</span>
+              <select id="editorSource">
+                <option value="auto">Auto</option>
+                <option value="wiktionary">Wiktionary (free)</option>
+                <option value="mw">Merriam-Webster</option>
+              </select>
+            </label>
+            <button class="btn btn-outline" type="button" id="editorLookupBtn">
+              <svg aria-hidden="true" viewBox="0 0 18 18" fill="none"><path d="M15 15l-3.7-3.7M12.2 7.8a4.4 4.4 0 1 1-8.8 0 4.4 4.4 0 0 1 8.8 0Z" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              Fetch
+            </button>
+          </div>
+          <div class="feedback" id="lookupFeedback" role="status" aria-live="polite" hidden></div>
+
+          <label class="field" for="efDefinition">
+            <span>Definition</span>
+            <textarea id="efDefinition" rows="4" placeholder="The meaning you want to learn."></textarea>
+          </label>
+          <label class="field" for="efExample">
+            <span>Example <em>optional</em></span>
+            <textarea id="efExample" rows="2" placeholder="A sentence that makes the word stick."></textarea>
+          </label>
+          <div class="form-row form-row-2">
+            <label class="field" for="efSynonyms">
+              <span>Similar words <em>comma separated</em></span>
+              <input id="efSynonyms" type="text" autocomplete="off" spellcheck="false" placeholder="luck, chance, fortune">
+            </label>
+            <label class="field" for="efAntonyms">
+              <span>Opposite words <em>comma separated</em></span>
+              <input id="efAntonyms" type="text" autocomplete="off" spellcheck="false" placeholder="misfortune">
+            </label>
+          </div>
+
+          <div class="senses-block" id="sensesBlock" hidden>
+            <button class="senses-toggle" type="button" id="sensesToggle" aria-expanded="false">
+              <span>Senses from the dictionary</span>
+              <span class="senses-count" id="sensesCount">0</span>
+              <svg class="chevron" aria-hidden="true" viewBox="0 0 12 12" fill="none"><path d="m3 4.5 3 3 3-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="senses-list" id="sensesList" hidden></div>
+          </div>
+
+          <div class="editor-credit" id="editorCredit"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dictionary settings -->
+  <div class="modal-layer" id="settingsModal" hidden>
+    <div class="modal-scrim" data-close-modal="settings"></div>
+    <div class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <header class="modal-header">
+        <div>
+          <span class="eyebrow">Reference shelf</span>
+          <h2 id="settingsTitle">Dictionary sources</h2>
+          <p class="modal-sub">Definitions come from real dictionaries. Choose which shelf to reach for first.</p>
+        </div>
+        <button class="icon-btn" type="button" data-close-modal="settings" aria-label="Close settings">
+          <svg aria-hidden="true" viewBox="0 0 18 18" fill="none"><path d="m4.5 4.5 9 9m0-9-9 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="settings-body">
+        <section class="settings-section">
+          <h3>Default source</h3>
+          <div class="source-choice-grid" id="sourceChoices">
+            <label class="source-choice">
+              <input type="radio" name="defaultSource" value="auto">
+              <span class="source-choice-card">
+                <span class="radio-dot"></span>
+                <b>Auto</b>
+                <small>Merriam-Webster when connected, otherwise the free Wiktionary source.</small>
+              </span>
+            </label>
+            <label class="source-choice">
+              <input type="radio" name="defaultSource" value="wiktionary">
+              <span class="source-choice-card">
+                <span class="radio-dot"></span>
+                <b>Wiktionary</b>
+                <small>Free, no account. Structured senses with examples, sourced through FreeDictionaryAPI.com.</small>
+              </span>
+            </label>
+            <label class="source-choice">
+              <input type="radio" name="defaultSource" value="mw">
+              <span class="source-choice-card">
+                <span class="radio-dot"></span>
+                <b>Merriam-Webster</b>
+                <small>The Collegiate Dictionary API. Requires a free Merriam-Webster developer key.</small>
+              </span>
+            </label>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <div class="settings-title-row">
+            <h3>Merriam-Webster key</h3>
+            <span class="status-pill" id="mwKeyStatusPill">Not connected</span>
+          </div>
+          <p class="settings-copy">Your key is stored only on this computer, in the app's local data folder. It is never sent anywhere except to Merriam-Webster.</p>
+          <form class="key-field" id="settingsKeyForm" autocomplete="off">
+            <input type="text" name="username" value="merriam-webster" autocomplete="username" hidden>
+            <input id="mwKeyInput" type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste your API key">
+            <button class="btn btn-primary" type="submit" id="saveSettingsBtn">Save settings</button>
+          </form>
+          <div class="settings-links">
+            <a href="https://dictionaryapi.com/register/index" target="_blank" rel="noopener noreferrer">Get a free Merriam-Webster key ↗</a>
+            <button class="text-button" type="button" id="clearMwKeyBtn" hidden>Remove saved key</button>
+          </div>
+          <p class="settings-status" id="mwKeyStatus"></p>
+        </section>
+
+        <section class="settings-section cache-section">
+          <div class="settings-title-row">
+            <h3>Local lookup cache</h3>
+            <span class="status-pill quiet" id="cacheCountPill">0 entries</span>
+          </div>
+          <p class="settings-copy">Lookups are cached on this computer so a large deck does not re-fetch the same word. Clear it if you want fresh definitions.</p>
+          <button class="btn btn-quiet btn-small" type="button" id="clearCacheBtn">Clear lookup cache</button>
+        </section>
+
+        <section class="settings-section sources-note">
+          <h3>Data &amp; attribution</h3>
+          <p>Definition content is sourced from <a href="https://en.wiktionary.org/" target="_blank" rel="noopener noreferrer">Wiktionary</a> via <a href="https://freedictionaryapi.com/" target="_blank" rel="noopener noreferrer">FreeDictionaryAPI.com</a> under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>, or from <a href="https://www.merriam-webster.com/" target="_blank" rel="noopener noreferrer">Merriam-Webster</a> when a key is connected. Similar and opposite words are supplemented by <a href="https://www.datamuse.com/api/" target="_blank" rel="noopener noreferrer">Datamuse</a>. Please keep the source credit when printing or sharing cards.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation -->
+  <div class="modal-layer" id="confirmModal" hidden>
+    <div class="modal-scrim" data-close-modal="confirm"></div>
+    <div class="modal confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <span class="eyebrow">Just checking</span>
+      <h2 id="confirmTitle">Delete this?</h2>
+      <p id="confirmText"></p>
+      <div class="confirm-actions">
+        <button class="btn btn-ghost" type="button" data-close-modal="confirm">Cancel</button>
+        <button class="btn btn-danger" type="button" id="confirmActionBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Print studio -->
+  <div class="print-overlay" id="printOverlay" role="dialog" aria-modal="true" aria-labelledby="printDeckName" hidden>
+    <header class="print-toolbar">
+      <div class="print-toolbar-left">
+        <button class="icon-btn" type="button" id="closePrintBtn" aria-label="Close print preview">
+          <svg aria-hidden="true" viewBox="0 0 18 18" fill="none"><path d="M11.5 4.5 7 9l4.5 4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div>
+          <span class="eyebrow">Print studio</span>
+          <h2 id="printDeckName">Deck</h2>
+        </div>
+      </div>
+      <div class="print-toolbar-right">
+        <span class="print-summary" id="printSummary">0 cards</span>
+        <button class="btn btn-primary" type="button" id="printNowBtn">
+          <svg aria-hidden="true" viewBox="0 0 18 18" fill="none"><path d="M5.2 6.5V3.2h7.6v3.3M5.2 13.2H3.6a1.2 1.2 0 0 1-1.2-1.2V7.7a1.2 1.2 0 0 1 1.2-1.2h10.8a1.2 1.2 0 0 1 1.2 1.2V12a1.2 1.2 0 0 1-1.2 1.2h-1.6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><rect x="5.2" y="10.5" width="7.6" height="4.6" rx="1" stroke="currentColor" stroke-width="1.2"/></svg>
+          Print / Save PDF
+        </button>
+      </div>
+    </header>
+
+    <div class="print-layout">
+      <aside class="print-settings">
+        <div class="ps-heading">
+          <span class="eyebrow">Layout</span>
+          <h3>Make a sheet.</h3>
+        </div>
+
+        <label class="field compact" for="printMode">
+          <span>Card style</span>
+          <select id="printMode">
+            <option value="duplex">Two-sided cards</option>
+            <option value="fold">Fold-over cards</option>
+          </select>
+        </label>
+
+        <div class="ps-row">
+          <label class="field compact" for="printPaper">
+            <span>Paper</span>
+            <select id="printPaper">
+              <option value="a4">A4</option>
+              <option value="letter">US Letter</option>
+            </select>
+          </label>
+          <label class="field compact" for="printDensity">
+            <span>Cards / page</span>
+            <select id="printDensity"></select>
+          </label>
+        </div>
+
+        <div class="checkbox-list">
+          <label class="checkbox"><input type="checkbox" id="printPhonetic"><span>Pronunciation</span></label>
+          <label class="checkbox"><input type="checkbox" id="printExample"><span>Example sentence</span></label>
+          <label class="checkbox"><input type="checkbox" id="printSynonyms"><span>Similar words</span></label>
+          <label class="checkbox"><input type="checkbox" id="printAntonyms"><span>Opposite words</span></label>
+          <label class="checkbox"><input type="checkbox" id="printSource"><span>Source credit on card</span></label>
+          <label class="checkbox"><input type="checkbox" id="printCutGuides"><span>Cut guides</span></label>
+          <label class="checkbox"><input type="checkbox" id="printMissing"><span>Include cards without definitions</span></label>
+        </div>
+
+        <div class="ps-rule"></div>
+
+        <label class="field compact" for="printMirror" id="printMirrorField">
+          <span>Duplex alignment</span>
+          <select id="printMirror">
+            <option value="long">Flip on long edge</option>
+            <option value="short">Flip on short edge</option>
+          </select>
+        </label>
+        <p class="ps-help" id="printMirrorHelp">For two-sided printing, set your printer to double-sided and match this setting. Printing manually? Print odd pages first, then even pages.</p>
+        <p class="ps-help" id="printModeHelp">Fold with the printed side facing out. Your browser's print dialog can save the result as a PDF.</p>
+        <div class="ps-warning" id="printFitWarning" hidden></div>
+        <div class="ps-count" id="printCount">0 cards · 0 sheets</div>
+        <p class="ps-footnote">Set margins to “None”, scale to 100%, and turn off browser headers and footers. Keep the source credit visible when sharing.</p>
+      </aside>
+
+      <main class="print-stage-wrap">
+        <div class="print-stage" id="printStage">
+          <div class="print-root" id="printRoot"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
+  <input type="file" id="fileInput" accept=".csv,.json,text/csv,application/json" hidden>
+  <style id="pageSizeStyle"></style>
+  <script src="/static/app.js"></script>
+</body>
+</html>
