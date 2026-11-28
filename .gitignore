@@ -1,0 +1,22 @@
+# Local runtime data (deck cache and optional API keys)
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local secrets / environment
+.env
+.env.*
+!.env.example
+
+# OS and editor noise
+.DS_Store
+.idea/
+.vscode/
+
+# SQLite/cache artifacts if created outside data/
+*.sqlite3
+*.sqlite3-*
