@@ -1166,13 +1166,6 @@ svg {
   min-height: 22px;
 }
 
-.card-number {
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 8.5px;
-  letter-spacing: 0.08em;
-}
-
 .source-chip {
   background: var(--accent-wash);
   border-radius: 4px;
@@ -2793,19 +2786,6 @@ svg {
 
 .print-card.is-empty {
   visibility: hidden;
-}
-
-.pc-topline {
-  align-items: center;
-  color: var(--pdf-muted);
-  display: flex;
-  flex: 0 0 auto;
-  font-size: 5.2pt;
-  font-weight: 600;
-  justify-content: space-between;
-  letter-spacing: 0.13em;
-  line-height: 1;
-  text-transform: uppercase;
 }
 
 .pc-front {

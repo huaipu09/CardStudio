@@ -208,6 +208,7 @@ CardStudio/
 │   ├── lookups.sqlite3     # 30-day dictionary cache
 │   └── settings.json       # optional saved Merriam-Webster keys
 ├── .gitignore
+├── LICENSE
 └── README.md
 ```
 

@@ -492,7 +492,6 @@
     editorDeleteBtn: $("#editorDeleteBtn"),
     editorSaveBtn: $("#editorSaveBtn"),
     epSource: $("#epSource"),
-    epIndex: $("#epIndex"),
     epWord: $("#epWord"),
     epPhon: $("#epPhon"),
     epPos: $("#epPos"),
@@ -991,7 +990,7 @@
     return rows.length ? `<div class="word-card-words">${rows.join("")}</div>` : "";
   }
 
-  function cardTemplate(card, displayNumber) {
+  function cardTemplate(card) {
     const missing = !card.definition.trim();
     const chip = sourceChip(card);
     const longWord = card.term.length > 18 ? " long-word" : "";
@@ -1020,7 +1019,6 @@
         card.id
       )}" aria-label="Edit ${escapeHTML(card.term || "card")}">
         <div class="word-card-top">
-          <span class="card-number">${displayNumber}</span>
           <span class="source-chip ${chip.className}" title="${escapeHTML(card.source?.license || "Custom card")}">${escapeHTML(
             chip.label
           )}</span>
@@ -1055,15 +1053,11 @@
   function renderCards() {
     const deck = activeDeck();
     const cards = visibleCards();
-    const deckOrder = deck.cards.slice().sort(byOrder);
-    const numbers = new Map(deckOrder.map((card, index) => [card.id, String(index + 1).padStart(2, "0")]));
     dom.cardGrid.hidden = cards.length === 0;
     dom.emptyState.hidden = deck.cards.length !== 0;
     dom.noResults.hidden = deck.cards.length === 0 || cards.length !== 0;
 
-    dom.cardGrid.innerHTML = cards
-      .map((card) => cardTemplate(card, numbers.get(card.id) || "—"))
-      .join("");
+    dom.cardGrid.innerHTML = cards.map((card) => cardTemplate(card)).join("");
   }
 
   function renderAll() {
@@ -1369,7 +1363,6 @@
     if (!state.editor) return;
     const draft = state.editor.draft;
     dom.epSource.textContent = draft.source?.label || "Manual";
-    dom.epIndex.textContent = state.editor.mode === "edit" ? editorCardNumber(state.editor.cardId) : "NEW";
     dom.epWord.textContent = draft.term || "word";
     dom.epWord.classList.toggle("long-word", (draft.term || "").length > 18);
     dom.epPhon.textContent = draft.phonetic || "";
@@ -1408,13 +1401,6 @@
       dom.editorCredit.textContent =
         "No dictionary source attached. You can write a definition yourself, or fetch one from the dictionary.";
     }
-  }
-
-  function editorCardNumber(cardId) {
-    const deck = findDeck(state.editor?.deckId) || activeDeck();
-    const ordered = deck.cards.slice().sort(byOrder);
-    const index = ordered.findIndex((card) => card.id === cardId);
-    return index >= 0 ? String(index + 1).padStart(2, "0") : "—";
   }
 
   function renderEditorSenses() {
@@ -1523,7 +1509,9 @@
       const result = await fetchLookup(term, source);
       if (state.editor !== editor) return;
       const draft = editor.draft;
-      draft.term = cleanText(result.term) || term;
+      // Dictionary headwords can be normalized (case, spelling variants, etc.).
+      // Keep the learner's exact word on the card; only fall back if it is blank.
+      draft.term = cleanText(draft.term || term, 120) || cleanText(result.term);
       draft.phonetic = cleanText(result.phonetic, 160);
       draft.partOfSpeech = cleanText(result.partOfSpeech, 80);
       draft.definition = cleanText(result.definition, 6000);
@@ -1967,11 +1955,11 @@
             break;
           }
           if (mode === "generate") {
-            const key = wordKey(result.term || entry.word);
+            const key = wordKey(entry.word);
             if (targetDeck.cards.some((card) => wordKey(card.term) === key)) {
               batch.skipped += 1;
             } else {
-              targetDeck.cards.push(cardFromLookup(result, entry.order));
+              targetDeck.cards.push(cardFromLookup(result, entry.order, entry.word));
               batch.added += 1;
               batch.created += 1;
             }
@@ -2209,11 +2197,11 @@
     });
   }
 
-  function cardFromLookup(result, order) {
+  function cardFromLookup(result, order, inputTerm = "") {
     const timestamp = nowIso();
     return {
       id: uid("card"),
-      term: cleanText(result.term),
+      term: cleanText(inputTerm, 120) || cleanText(result.term),
       phonetic: cleanText(result.phonetic, 160),
       partOfSpeech: cleanText(result.partOfSpeech, 80),
       definition: cleanText(result.definition, 6000),
@@ -2250,7 +2238,8 @@
   }
 
   function applyLookupToCard(card, result) {
-    card.term = cleanText(result.term) || card.term;
+    // Never rename an existing card from a dictionary headword.
+    if (!cleanText(card.term)) card.term = cleanText(result.term);
     card.phonetic = cleanText(result.phonetic, 160);
     card.partOfSpeech = cleanText(result.partOfSpeech, 80);
     card.definition = cleanText(result.definition, 6000);
@@ -2671,18 +2660,11 @@
     return `Definitions: ${parts.join(" · ")}${supplemental}`;
   }
 
-  function printCardMarkup(card, side, number, opts) {
+  function printCardMarkup(card, side, opts) {
     const mid = `pc-${side}`;
-    const top = `
-      <div class="pc-topline">
-        <span>${String(number).padStart(2, "0")}</span>
-        <span>${side === "back" ? "" : ""}</span>
-      </div>
-    `;
     if (side === "front") {
       return `
         <section class="${mid} print-card pc-front" data-card-id="${escapeHTML(card.id)}">
-          ${top}
           <div class="pc-front-center">
             <div class="pc-word ${card.term.length > 28 ? "word-xlong" : card.term.length > 16 ? "word-long" : ""}">${escapeHTML(
               card.term
@@ -2718,7 +2700,6 @@
 
     return `
       <section class="${mid} print-card pc-back" data-card-id="${escapeHTML(card.id)}">
-        ${top}
         <div class="pc-back-head">
           <span class="pc-back-word">${escapeHTML(card.term)}</span>
           <span class="pc-back-pos">${escapeHTML(card.partOfSpeech || "")}</span>
@@ -2775,8 +2756,6 @@
     const chunks = chunkArray(cards, perPage);
     const totalSheets = chunks.length;
     const credit = pageCreditLine(cards);
-    const numberedCards = cards.slice().sort(byOrder);
-    const numberById = new Map(numberedCards.map((card, index) => [card.id, index + 1]));
     const pages = [];
 
     chunks.forEach((chunk, sheetIndex) => {
@@ -2815,7 +2794,6 @@
       perPage,
       totalSheets,
       credit,
-      numberById,
     };
   }
 
@@ -2850,11 +2828,10 @@
       grid = page.slots
         .filter(Boolean)
         .map((card) => {
-          const number = model.numberById.get(card.id) || 1;
           return `
             <div class="fold-unit">
-              ${printCardMarkup(card, "front", number, opts)}
-              ${printCardMarkup(card, "back", number, opts)}
+              ${printCardMarkup(card, "front", opts)}
+              ${printCardMarkup(card, "back", opts)}
               <span class="fold-label">fold</span>
             </div>
           `;
@@ -2865,8 +2842,7 @@
       grid = page.slots
         .map((card) => {
           if (!card) return '<div class="print-card is-empty"></div>';
-          const number = model.numberById.get(card.id) || 1;
-          return printCardMarkup(card, side, number, opts);
+          return printCardMarkup(card, side, opts);
         })
         .join("");
     }
@@ -3394,12 +3370,6 @@
     ]) {
       input.addEventListener("input", syncDraftFromFields);
     }
-    dom.efTerm.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        void performEditorLookup();
-      }
-    });
     dom.lookupFeedback.addEventListener("click", (event) => {
       const suggestion = event.target.closest("[data-suggestion]");
       if (!suggestion) return;
