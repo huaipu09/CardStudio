@@ -17,6 +17,7 @@
     mode: "duplex",
     paper: "a4",
     density: "4",
+    textScale: "1.15",
     phonetic: true,
     example: true,
     synonyms: true,
@@ -245,6 +246,10 @@
     const allowedDensity = print.mode === "fold" ? ["2", "4"] : ["4", "6", "8"];
     if (allowedDensity.includes(String(raw.density))) print.density = String(raw.density);
     else print.density = print.mode === "fold" ? "4" : "4";
+    const allowedTextScale = ["0.85", "1", "1.15", "1.3"];
+    if (allowedTextScale.includes(String(raw.textScale))) {
+      print.textScale = String(raw.textScale);
+    }
     if (raw.mirror === "short") print.mirror = "short";
     for (const key of ["phonetic", "example", "synonyms", "antonyms", "source", "cutGuides", "includeMissing"]) {
       if (typeof raw[key] === "boolean") print[key] = raw[key];
@@ -538,6 +543,7 @@
     printMode: $("#printMode"),
     printPaper: $("#printPaper"),
     printDensity: $("#printDensity"),
+    printTextSize: $("#printTextSize"),
     printPhonetic: $("#printPhonetic"),
     printExample: $("#printExample"),
     printSynonyms: $("#printSynonyms"),
@@ -2852,7 +2858,7 @@
         <div class="sheet-shell">
           <section class="sheet${opts.cutGuides ? " show-cut" : ""}" data-mode="${model.mode}" data-density="${model.density}" data-paper="${
             opts.paper
-          }">
+          }" style="--text-scale: ${escapeHTML(state.print.textScale)}">
             <div class="cards-grid">${grid}</div>
             ${sheetFooterMarkup(page, model, deckTitle)}
           </section>
@@ -2915,6 +2921,7 @@
     dom.printMode.value = state.print.mode;
     dom.printPaper.value = state.print.paper;
     lockDensityOptions();
+    dom.printTextSize.value = state.print.textScale;
     dom.printMirror.value = state.print.mirror;
     dom.printPhonetic.checked = state.print.phonetic;
     dom.printExample.checked = state.print.example;
@@ -2954,21 +2961,30 @@
     }
   }
 
-  function updatePrintFitWarning(count) {
-    if (!count) {
-      dom.printFitWarning.hidden = true;
-      dom.printFitWarning.textContent = "";
+  function updatePrintFitWarning(count, squeezed = 0) {
+    if (count) {
+      dom.printFitWarning.hidden = false;
+      dom.printFitWarning.textContent = `${plural(count, "card")} still ${
+        count === 1 ? "looks" : "look"
+      } tight. Choose fewer cards per page for more breathing room.`;
       return;
     }
-    dom.printFitWarning.hidden = false;
-    dom.printFitWarning.textContent = `${plural(count, "card")} still ${
-      count === 1 ? "looks" : "look"
-    } tight. Choose fewer cards per page for more breathing room.`;
+    if (squeezed) {
+      dom.printFitWarning.hidden = false;
+      dom.printFitWarning.textContent = `${plural(
+        squeezed,
+        "card"
+      )} auto-fitted to stay inside the cut line. Choose fewer cards per page to make the back text larger.`;
+      return;
+    }
+    dom.printFitWarning.hidden = true;
+    dom.printFitWarning.textContent = "";
   }
 
   function fitPrintCards() {
     if (state.printOpen === false) return 0;
     let overflow = 0;
+    let squeezed = 0;
     for (const card of $$(".pc-back", dom.printRoot)) {
       card.style.setProperty("--fit", "1");
       let fit = 1;
@@ -2976,10 +2992,11 @@
         fit = Math.round((fit - 0.04) * 100) / 100;
         card.style.setProperty("--fit", String(fit));
       }
+      if (fit < 0.94) squeezed += 1;
       if (card.scrollHeight > card.clientHeight + 1) overflow += 1;
     }
     state.printOverflowCount = overflow;
-    updatePrintFitWarning(overflow);
+    updatePrintFitWarning(overflow, squeezed);
     return overflow;
   }
 
@@ -3415,6 +3432,12 @@
     dom.printDensity.addEventListener("change", () => {
       const allowed = state.print.mode === "fold" ? ["2", "4"] : ["4", "6", "8"];
       state.print.density = allowed.includes(dom.printDensity.value) ? dom.printDensity.value : "4";
+      renderPrintPreview();
+      scheduleSave(120);
+    });
+    dom.printTextSize.addEventListener("change", () => {
+      const allowed = ["0.85", "1", "1.15", "1.3"];
+      state.print.textScale = allowed.includes(dom.printTextSize.value) ? dom.printTextSize.value : "1";
       renderPrintPreview();
       scheduleSave(120);
     });

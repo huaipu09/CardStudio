@@ -152,6 +152,8 @@ settings API returns only masked last-four hints, never the full keys.
 - Choose 4 cards per page for roomy definitions, 6 for a balance, or 8 for
   compact cards. Long definitions are automatically shrunk to fit; the print
   panel warns you if a card is still too dense.
+- Use **Text size** in the Print studio to scale the lettering on card fronts
+  and backs from 85% to 130%.
 
 ### Fold-over cards (single-sided)
 
