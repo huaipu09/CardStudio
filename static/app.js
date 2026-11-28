@@ -130,6 +130,7 @@
       licenseUrl: safeHref(raw.licenseUrl),
       via: cleanText(raw.via, 120),
       viaUrl: safeHref(raw.viaUrl),
+      thesaurus: !!raw.thesaurus,
     };
   }
 
@@ -499,6 +500,9 @@
     mwKeyStatusPill: $("#mwKeyStatusPill"),
     settingsKeyForm: $("#settingsKeyForm"),
     mwKeyInput: $("#mwKeyInput"),
+    mwThesaurusKeyInput: $("#mwThesaurusKeyInput"),
+    testMwKeysBtn: $("#testMwKeysBtn"),
+    mwTestResults: $("#mwTestResults"),
     saveSettingsBtn: $("#saveSettingsBtn"),
     clearMwKeyBtn: $("#clearMwKeyBtn"),
     mwKeyStatus: $("#mwKeyStatus"),
@@ -739,15 +743,43 @@
 
   function printSourceLabel(source) {
     if (!source) return "";
-    if (isMerriam(source)) return "Merriam-Webster";
+    if (isMerriam(source)) {
+      return source.thesaurus ? "Merriam-Webster Dictionary & Thesaurus" : "Merriam-Webster";
+    }
     if (isWiktionary(source)) {
       return `Wiktionary${source.license ? ` · ${source.license}` : ""}`;
     }
     return source.label || "";
   }
 
+  function mwKeyState() {
+    const mw = state.settings?.mw || {};
+    return {
+      dictionary:
+        mw.dictionary || {
+          configured: !!mw.configured,
+          source: mw.source || "none",
+          hint: mw.hint || "",
+        },
+      thesaurus:
+        mw.thesaurus || {
+          configured: !!mw.thesaurusConfigured,
+          source: "none",
+          hint: "",
+        },
+    };
+  }
+
+  function mwDictionaryConfigured() {
+    return !!mwKeyState().dictionary.configured;
+  }
+
+  function mwThesaurusConfigured() {
+    return !!mwKeyState().thesaurus.configured;
+  }
+
   function updateSourceSelectLabels() {
-    const configured = !!state.settings?.mw?.configured;
+    const configured = mwDictionaryConfigured();
     for (const select of [dom.sourceSelect, dom.editorSource]) {
       if (!select) continue;
       const option = select.querySelector('option[value="mw"]');
@@ -755,23 +787,34 @@
     }
   }
 
+  function merriamNearWordsHint(thesaurusConfigured) {
+    if (thesaurusConfigured) {
+      return "Near and opposite words use the <strong>Merriam-Webster Thesaurus</strong>, supplemented by <strong>Datamuse</strong>.";
+    }
+    return "Near and opposite words use <strong>Datamuse</strong>. <button type=\"button\" data-open-settings>Connect a Thesaurus key</button> for Merriam-Webster near and opposite words.";
+  }
+
   function updateSourceHint() {
     if (!dom.sourceHint) return;
     const source = dom.sourceSelect.value;
-    const configured = !!state.settings?.mw?.configured;
+    const dictionaryConfigured = mwDictionaryConfigured();
+    const thesaurusConfigured = mwThesaurusConfigured();
     let html = "";
     let warning = false;
-    if (source === "mw" && !configured) {
+    if (source === "mw" && !dictionaryConfigured) {
       warning = true;
-      html = `Merriam-Webster needs an API key. <button type="button" data-open-settings>Add one in Dictionary settings</button>.`;
+      html = `Merriam-Webster needs a <strong>Dictionary key</strong>. <button type="button" data-open-settings>Add your keys in Dictionary settings</button>.`;
     } else if (source === "mw") {
-      html = `Using <strong>Merriam-Webster</strong> for definitions. Similar words are refined with Datamuse.`;
+      html = `Using <strong>Merriam-Webster</strong> for definitions. ${merriamNearWordsHint(thesaurusConfigured)}`;
     } else if (source === "wiktionary") {
-      html = `Using <strong>Wiktionary</strong> via FreeDictionaryAPI.com. Similar words are refined with Datamuse.`;
-    } else if (configured) {
-      html = `Auto uses <strong>Merriam-Webster</strong>. Similar words are refined with Datamuse.`;
+      html =
+        "Using <strong>Wiktionary</strong> via FreeDictionaryAPI.com. Near and opposite words are filled with <strong>Datamuse</strong>.";
+    } else if (dictionaryConfigured) {
+      html = `Auto uses <strong>Merriam-Webster</strong>. ${merriamNearWordsHint(thesaurusConfigured)}`;
     } else {
-      html = `Auto uses <strong>Wiktionary</strong> — free, no key. <button type="button" data-open-settings>Connect Merriam-Webster</button> for another source.`;
+      html =
+        "Auto uses <strong>Wiktionary</strong> — free, no key. Near and opposite words are filled with <strong>Datamuse</strong>. " +
+        '<button type="button" data-open-settings>Connect Merriam-Webster</button> for another source.';
     }
     dom.sourceHint.innerHTML = html;
     dom.sourceHint.classList.toggle("is-warning", warning);
@@ -922,7 +965,7 @@
         words.join(", ")
       )}">${value}</span></div>`;
     };
-    const similar = formatPair("Similar", card.synonyms);
+    const similar = formatPair("Near", card.synonyms);
     const opposite = formatPair("Opposite", card.antonyms);
     if (similar) rows.push(similar);
     if (opposite) rows.push(opposite);
@@ -1327,7 +1370,7 @@
       row.append(labelEl, value);
       dom.epLists.appendChild(row);
     };
-    addRow("Similar", draft.synonyms || []);
+    addRow("Near", draft.synonyms || []);
     addRow("Opposite", draft.antonyms || []);
     dom.editorSourceLine.innerHTML = draft.source
       ? `Definition from ${sourceCreditHTML(draft.source)}`
@@ -1341,7 +1384,7 @@
     if (source) {
       dom.editorCredit.innerHTML = `Definitions are sourced from ${sourceCreditHTML(
         source
-      )}. Similar and opposite words may be refined with Datamuse. Review before printing.`;
+      )}. Near and opposite words may be refined with Datamuse. Review before printing.`;
     } else {
       dom.editorCredit.textContent =
         "No dictionary source attached. You can write a definition yourself, or fetch one from the dictionary.";
@@ -1443,7 +1486,7 @@
       return;
     }
     const source = dom.editorSource.value || "auto";
-    if (source === "mw" && !state.settings?.mw?.configured) {
+    if (source === "mw" && !mwDictionaryConfigured()) {
       setEditorFeedback(
         "error",
         "Merriam-Webster needs an API key. Add one in Dictionary settings, or choose Wiktionary here."
@@ -1580,6 +1623,57 @@
     }
   }
 
+  function clearMwTestResults() {
+    if (!dom.mwTestResults) return;
+    dom.mwTestResults.hidden = true;
+    dom.mwTestResults.innerHTML = "";
+  }
+
+  function renderMwTestResults(results, errorMessage = "") {
+    if (!dom.mwTestResults) return;
+    dom.mwTestResults.hidden = false;
+    dom.mwTestResults.innerHTML = "";
+    if (errorMessage) {
+      const row = document.createElement("div");
+      row.className = "mw-test-row is-error";
+      const dot = document.createElement("span");
+      dot.className = "test-dot";
+      const text = document.createElement("span");
+      text.textContent = errorMessage;
+      row.append(dot, text);
+      dom.mwTestResults.appendChild(row);
+      return;
+    }
+    for (const [key, label] of [
+      ["dictionary", "Dictionary"],
+      ["thesaurus", "Thesaurus"],
+    ]) {
+      const result = results?.[key] || { ok: false, message: "No result." };
+      const row = document.createElement("div");
+      row.className = `mw-test-row ${result.ok ? "is-ok" : "is-error"}`;
+      const dot = document.createElement("span");
+      dot.className = "test-dot";
+      const name = document.createElement("b");
+      name.textContent = label;
+      const text = document.createElement("span");
+      text.textContent = result.message || (result.ok ? "Connected." : "Not connected.");
+      row.append(dot, name, text);
+      dom.mwTestResults.appendChild(row);
+    }
+  }
+
+  function renderKeyInput(input, info, productName, envName) {
+    if (!input) return;
+    input.value = "";
+    if (info.source === "environment") {
+      input.disabled = true;
+      input.placeholder = `Set by the ${envName} environment variable`;
+    } else {
+      input.disabled = false;
+      input.placeholder = info.hint || `Paste your ${productName} API key`;
+    }
+  }
+
   function renderSettings() {
     const settings = state.settings;
     const defaultSource = settings?.defaultSource || "auto";
@@ -1587,33 +1681,41 @@
       radio.checked = radio.value === defaultSource;
     }
 
-    const mw = settings?.mw || { configured: false, source: "none", hint: "" };
-    dom.clearMwKeyBtn.hidden = mw.source !== "saved";
-    if (mw.source === "environment") {
-      dom.mwKeyInput.value = "";
-      dom.mwKeyInput.disabled = true;
-      dom.mwKeyInput.placeholder = "Set by the MW_API_KEY environment variable";
-      dom.mwKeyStatusPill.textContent = "Connected";
+    const { dictionary, thesaurus } = mwKeyState();
+    renderKeyInput(dom.mwKeyInput, dictionary, "Dictionary", "MW_API_KEY");
+    renderKeyInput(dom.mwThesaurusKeyInput, thesaurus, "Thesaurus", "MW_THESAURUS_API_KEY");
+
+    const hasSavedKey = dictionary.source === "saved" || thesaurus.source === "saved";
+    dom.clearMwKeyBtn.hidden = !hasSavedKey;
+    if (dictionary.configured && thesaurus.configured) {
+      dom.mwKeyStatusPill.textContent = "Both keys set";
       dom.mwKeyStatusPill.className = "status-pill";
-      dom.mwKeyStatus.textContent = `Using the key from your environment${
-        mw.hint ? ` (${mw.hint})` : ""
-      }. Saving a key here will not override the environment variable.`;
-      dom.mwKeyStatus.className = "settings-status is-ok";
-    } else if (mw.source === "saved") {
-      dom.mwKeyInput.disabled = false;
-      dom.mwKeyInput.value = "";
-      dom.mwKeyInput.placeholder = mw.hint ? `${mw.hint}` : "Paste your API key";
-      dom.mwKeyStatusPill.textContent = "Connected";
+    } else if (dictionary.configured) {
+      dom.mwKeyStatusPill.textContent = "Dictionary key set";
       dom.mwKeyStatusPill.className = "status-pill";
-      dom.mwKeyStatus.textContent = "A key is saved on this computer. Enter a new one to replace it.";
-      dom.mwKeyStatus.className = "settings-status is-ok";
+    } else if (thesaurus.configured) {
+      dom.mwKeyStatusPill.textContent = "Thesaurus key set";
+      dom.mwKeyStatusPill.className = "status-pill warn";
     } else {
-      dom.mwKeyInput.disabled = false;
-      dom.mwKeyInput.value = "";
-      dom.mwKeyInput.placeholder = "Paste your API key";
       dom.mwKeyStatusPill.textContent = "Not connected";
       dom.mwKeyStatusPill.className = "status-pill quiet";
-      dom.mwKeyStatus.textContent = "No Merriam-Webster key is connected. Wiktionary remains available without a key.";
+    }
+
+    if (dictionary.configured && thesaurus.configured) {
+      dom.mwKeyStatus.textContent =
+        "Dictionary and Thesaurus keys are set. Use Test keys to verify both connections. New Merriam-Webster lookups use both; Datamuse supplements near words.";
+      dom.mwKeyStatus.className = "settings-status";
+    } else if (dictionary.configured) {
+      dom.mwKeyStatus.textContent =
+        "Dictionary key is set. Use Test keys to verify it. Add a Thesaurus key for Merriam-Webster near and opposite words; Datamuse currently fills those.";
+      dom.mwKeyStatus.className = "settings-status";
+    } else if (thesaurus.configured) {
+      dom.mwKeyStatus.textContent =
+        "Thesaurus key is set, but a Dictionary key is also required before Merriam-Webster can supply definitions. Use Test keys to verify it.";
+      dom.mwKeyStatus.className = "settings-status";
+    } else {
+      dom.mwKeyStatus.textContent =
+        "No Merriam-Webster keys are set. Wiktionary remains available without a key.";
       dom.mwKeyStatus.className = "settings-status";
     }
 
@@ -1627,13 +1729,45 @@
       await loadSettings({ quiet: true });
     }
     renderSettings();
+    clearMwTestResults();
     openModal("settings");
+  }
+
+  async function testMwKeys() {
+    const dictionaryKey = dom.mwKeyInput.disabled ? "" : dom.mwKeyInput.value.trim();
+    const thesaurusKey = dom.mwThesaurusKeyInput.disabled
+      ? ""
+      : dom.mwThesaurusKeyInput.value.trim();
+    const original = dom.testMwKeysBtn.textContent;
+    dom.testMwKeysBtn.disabled = true;
+    dom.testMwKeysBtn.textContent = "Testing…";
+    dom.mwTestResults.hidden = false;
+    dom.mwTestResults.innerHTML = `
+      <div class="mw-test-row is-pending"><span class="test-dot"></span><b>Dictionary</b><span>Contacting Merriam-Webster…</span></div>
+      <div class="mw-test-row is-pending"><span class="test-dot"></span><b>Thesaurus</b><span>Contacting Merriam-Webster…</span></div>
+    `;
+    try {
+      const payload = await requestJSON("/api/mw-test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dictionaryKey, thesaurusKey }),
+      });
+      renderMwTestResults(payload);
+    } catch (error) {
+      renderMwTestResults(null, humanizeError(error));
+    } finally {
+      dom.testMwKeysBtn.disabled = false;
+      dom.testMwKeysBtn.textContent = original;
+    }
   }
 
   async function saveSettings() {
     const selected = $('input[name="defaultSource"]:checked', dom.sourceChoices);
     const source = selected?.value || "auto";
-    const key = dom.mwKeyInput.disabled ? "" : dom.mwKeyInput.value.trim();
+    const dictionaryKey = dom.mwKeyInput.disabled ? "" : dom.mwKeyInput.value.trim();
+    const thesaurusKey = dom.mwThesaurusKeyInput.disabled
+      ? ""
+      : dom.mwThesaurusKeyInput.value.trim();
     const original = dom.saveSettingsBtn.textContent;
     dom.saveSettingsBtn.disabled = true;
     dom.saveSettingsBtn.textContent = "Saving…";
@@ -1641,7 +1775,8 @@
     dom.mwKeyStatus.className = "settings-status";
     try {
       const body = { defaultSource: source };
-      if (key) body.mwApiKey = key;
+      if (dictionaryKey) body.mwApiKey = dictionaryKey;
+      if (thesaurusKey) body.mwThesaurusApiKey = thesaurusKey;
       const payload = await requestJSON("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1654,8 +1789,14 @@
       updateSourceHint();
       updateSourceSelectLabels();
       renderSettings();
+      clearMwTestResults();
       closeModal("settings");
-      showToast("Dictionary settings saved.", { type: "success", timeout: 2800 });
+      showToast(
+        payload.cacheCleared
+          ? "Dictionary settings saved. Lookup cache cleared so the new keys take effect."
+          : "Dictionary settings saved.",
+        { type: "success", timeout: 3400 }
+      );
     } catch (error) {
       dom.mwKeyStatus.textContent = humanizeError(error);
       dom.mwKeyStatus.className = "settings-status is-error";
@@ -1671,12 +1812,14 @@
       const payload = await requestJSON("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clearMwKey: true }),
+        body: JSON.stringify({ clearMwKeys: true }),
       });
       state.settings = payload;
       renderSettings();
       updateSourceHint();
-      showToast("Saved Merriam-Webster key removed.", { type: "success" });
+      updateSourceSelectLabels();
+      clearMwTestResults();
+      showToast("Saved Merriam-Webster keys removed.", { type: "success" });
     } catch (error) {
       showToast(humanizeError(error), { type: "error" });
     } finally {
@@ -1693,7 +1836,8 @@
         body: "{}",
       });
       if (state.settings) state.settings.cacheCount = payload.cacheCount ?? 0;
-      renderSettings();
+      const cacheCount = Number(payload.cacheCount ?? 0);
+      dom.cacheCountPill.textContent = `${cacheCount} ${cacheCount === 1 ? "entry" : "entries"}`;
       showToast("Lookup cache cleared.", { type: "success", timeout: 2600 });
     } catch (error) {
       showToast(humanizeError(error), { type: "error" });
@@ -1961,7 +2105,7 @@
       return;
     }
     if (!state.settings) await loadSettings({ quiet: true });
-    if (dom.sourceSelect.value === "mw" && !state.settings?.mw?.configured) {
+    if (dom.sourceSelect.value === "mw" && !mwDictionaryConfigured()) {
       showToast("Add a Merriam-Webster key, or switch the source to Wiktionary.");
       await openSettings();
       return;
@@ -2003,7 +2147,7 @@
       return;
     }
     if (!state.settings) await loadSettings({ quiet: true });
-    if (dom.sourceSelect.value === "mw" && !state.settings?.mw?.configured) {
+    if (dom.sourceSelect.value === "mw" && !mwDictionaryConfigured()) {
       showToast("Add a Merriam-Webster key, or switch the source to Wiktionary.");
       await openSettings();
       return;
@@ -2028,7 +2172,7 @@
       return;
     }
     if (!state.settings) await loadSettings({ quiet: true });
-    if (dom.sourceSelect.value === "mw" && !state.settings?.mw?.configured) {
+    if (dom.sourceSelect.value === "mw" && !mwDictionaryConfigured()) {
       showToast("Add a Merriam-Webster key, or switch the source to Wiktionary.");
       await openSettings();
       return;
@@ -2479,8 +2623,13 @@
         }`
       );
     }
+    const usedMWThesaurus = sources.some((source) => isMerriam(source) && source.thesaurus);
     if (sources.some((source) => isMerriam(source))) {
-      parts.push("Merriam-Webster (merriam-webster.com)");
+      parts.push(
+        usedMWThesaurus
+          ? "Merriam-Webster Dictionary & Thesaurus (merriam-webster.com)"
+          : "Merriam-Webster (merriam-webster.com)"
+      );
     }
     const otherLabels = [
       ...new Set(
@@ -2495,9 +2644,12 @@
     const usedDatamuse = sources.some((source) =>
       /FreeDictionaryAPI|dictionaryapi\.dev|Merriam-Webster/i.test(source.via || "")
     );
-    return `Definitions: ${parts.join(" · ")}${
-      usedDatamuse ? " · Thesaurus: Datamuse (datamuse.com)" : ""
-    }`;
+    const supplemental = usedDatamuse
+      ? usedMWThesaurus
+        ? " · Supplemental words: Datamuse (datamuse.com)"
+        : " · Thesaurus: Datamuse (datamuse.com)"
+      : "";
+    return `Definitions: ${parts.join(" · ")}${supplemental}`;
   }
 
   function printCardMarkup(card, side, number, opts) {
@@ -2528,7 +2680,7 @@
     const rows = [];
     if (opts.synonyms && card.synonyms.length) {
       rows.push(
-        `<div class="pc-list-row"><span class="pc-list-label">Similar</span><span class="pc-list-values">${escapeHTML(
+        `<div class="pc-list-row"><span class="pc-list-label">Near</span><span class="pc-list-values">${escapeHTML(
           card.synonyms.slice(0, 4).join(" · ")
         )}</span></div>`
       );
@@ -2780,8 +2932,8 @@
     dom.printMirrorField.hidden = !isDuplex;
     dom.printMirrorHelp.hidden = !isDuplex;
     dom.printModeHelp.textContent = isDuplex
-      ? "Each sheet pair is a front and a back. Set your printer to double-sided, or print odd pages and then even pages."
-      : "Print single-sided, cut out each card, then fold along the dotted center line with the printed side facing out.";
+      ? "Fronts show the headword. Backs carry the definition plus near and opposite words. Print double-sided, or print odd pages and then even pages."
+      : "Print single-sided, cut out each card, then fold along the dotted center line with the printed side facing out. Fronts show the headword; backs carry the definition and word lists.";
     dom.printMirrorHelp.textContent = isDuplex
       ? `Set the printer to double-sided and ${
           state.print.mirror === "short" ? "flip on the short edge" : "flip on the long edge"
@@ -3251,6 +3403,10 @@
       event.preventDefault();
       void saveSettings();
     });
+    dom.testMwKeysBtn.addEventListener("click", () => void testMwKeys());
+    for (const input of [dom.mwKeyInput, dom.mwThesaurusKeyInput]) {
+      input.addEventListener("input", clearMwTestResults);
+    }
     dom.clearMwKeyBtn.addEventListener("click", () => void clearMwKey());
     dom.clearCacheBtn.addEventListener("click", () => void clearCache());
 

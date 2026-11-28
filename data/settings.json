@@ -1,4 +1,5 @@
 {
   "default_source": "auto",
-  "mw_api_key": ""
+  "mw_api_key": "",
+  "mw_thesaurus_api_key": ""
 }

@@ -2182,38 +2182,81 @@ svg {
   color: #995036;
 }
 
-.key-field {
+.key-form {
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 12px;
   margin: 0;
 }
 
-.key-field input {
-  background: #fffdfa;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  flex: 1;
-  font-size: 12.5px;
-  height: 38px;
-  min-width: 0;
-  outline: none;
-  padding: 0 11px;
+.key-entry {
+  gap: 5px;
 }
 
-.key-field input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(47, 93, 70, 0.09);
-}
-
-.key-field input:disabled {
+.key-entry input:disabled {
   background: #f1ede5;
   color: var(--muted);
+}
+
+.key-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.mw-test-results {
+  background: #fbf7ef;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 11px;
+  padding: 10px 11px;
+}
+
+.mw-test-row {
+  align-items: flex-start;
+  color: var(--muted-strong);
+  display: flex;
+  font-size: 10.5px;
+  gap: 8px;
+  line-height: 1.45;
+}
+
+.mw-test-row b {
+  color: var(--ink-soft);
+  flex: 0 0 92px;
+  font-weight: 650;
+}
+
+.mw-test-row .test-dot {
+  border-radius: 50%;
+  flex: 0 0 auto;
+  height: 7px;
+  margin-top: 4px;
+  width: 7px;
+}
+
+.mw-test-row.is-ok .test-dot {
+  background: #6c9a78;
+}
+
+.mw-test-row.is-error .test-dot {
+  background: var(--danger);
+}
+
+.mw-test-row.is-pending .test-dot {
+  animation: save-pulse 700ms ease infinite alternate;
+  background: var(--rust);
 }
 
 .settings-links {
   align-items: center;
   display: flex;
-  gap: 18px;
+  flex-wrap: wrap;
+  gap: 8px 18px;
   margin-top: 10px;
 }
 
@@ -3403,13 +3446,16 @@ svg {
     padding: 3px 18px 20px;
   }
 
-  .key-field {
-    align-items: stretch;
-    flex-direction: column;
+  .key-actions {
+    justify-content: flex-start;
   }
 
-  .key-field .btn {
-    align-self: flex-start;
+  .mw-test-row {
+    flex-wrap: wrap;
+  }
+
+  .mw-test-row b {
+    flex-basis: 100%;
   }
 
   .print-toolbar {

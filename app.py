@@ -9,6 +9,7 @@ database. Run `python3 app.py` to start it.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import json
 import os
@@ -39,6 +40,8 @@ FALLBACK_DICT_URL = "https://api.dictionaryapi.dev/api/v2/entries/en/{word}"
 DATAMUSE_URL = "https://api.datamuse.com/words"
 DATAMUSE_SUG_URL = "https://api.datamuse.com/sug"
 MW_URL = "https://dictionaryapi.com/api/v3/references/collegiate/json/{word}"
+MW_THESAURUS_URL = "https://dictionaryapi.com/api/v3/references/thesaurus/json/{word}"
+MW_TEST_WORD = "happy"
 
 USER_AGENT = "Cardstock/1.0 (local flashcard studio)"
 MAX_RESPONSE_BYTES = 6 * 1024 * 1024
@@ -386,7 +389,11 @@ CACHE = LookupCache(CACHE_DB_PATH)
 
 
 def load_saved_settings() -> Dict[str, Any]:
-    defaults: Dict[str, Any] = {"default_source": "auto", "mw_api_key": ""}
+    defaults: Dict[str, Any] = {
+        "default_source": "auto",
+        "mw_api_key": "",
+        "mw_thesaurus_api_key": "",
+    }
     try:
         data = json.loads(SETTINGS_PATH.read_text("utf-8"))
     except (OSError, ValueError):
@@ -399,7 +406,14 @@ def load_saved_settings() -> Dict[str, Any]:
     key = data.get("mw_api_key", "")
     if not isinstance(key, str):
         key = ""
-    return {"default_source": source, "mw_api_key": key.strip()}
+    thesaurus_key = data.get("mw_thesaurus_api_key", "")
+    if not isinstance(thesaurus_key, str):
+        thesaurus_key = ""
+    return {
+        "default_source": source,
+        "mw_api_key": key.strip(),
+        "mw_thesaurus_api_key": thesaurus_key.strip(),
+    }
 
 
 def save_settings(settings: Dict[str, Any]) -> None:
@@ -415,29 +429,59 @@ def save_settings(settings: Dict[str, Any]) -> None:
     os.replace(temp_path, SETTINGS_PATH)
 
 
-def effective_mw_key() -> Tuple[str, str]:
-    """Return (key, source) where source is environment, saved, or none."""
-    env_key = os.environ.get("MW_API_KEY", "").strip()
-    if env_key:
-        return env_key, "environment"
-    saved_key = load_saved_settings().get("mw_api_key", "").strip()
+def _effective_key(saved_field: str, env_names: Sequence[str]) -> Tuple[str, str]:
+    for env_name in env_names:
+        env_key = os.environ.get(env_name, "").strip()
+        if env_key:
+            return env_key, "environment"
+    saved_key = load_saved_settings().get(saved_field, "").strip()
     if saved_key:
         return saved_key, "saved"
     return "", "none"
 
 
+def effective_mw_key() -> Tuple[str, str]:
+    """Return (dictionary key, source) where source is environment, saved, or none."""
+    return _effective_key("mw_api_key", ("MW_API_KEY",))
+
+
+def effective_mw_thesaurus_key() -> Tuple[str, str]:
+    """Return (thesaurus key, source), supporting two common env var names."""
+    return _effective_key("mw_thesaurus_api_key", ("MW_THESAURUS_API_KEY", "MW_THESAURUS_KEY"))
+
+
+def _mw_key_status(key: str, source: str) -> Dict[str, Any]:
+    return {
+        "configured": bool(key),
+        "source": source if key else "none",
+        "hint": f"••••{key[-4:]}" if key else "",
+    }
+
+
 def public_settings(cache: LookupCache) -> Dict[str, Any]:
     saved = load_saved_settings()
     key, key_source = effective_mw_key()
+    thesaurus_key, thesaurus_source = effective_mw_thesaurus_key()
     return {
         "defaultSource": saved.get("default_source", "auto"),
         "mw": {
+            # Keep these two convenience flags for simple UI checks.
             "configured": bool(key),
-            "source": key_source,
-            "hint": f"••••{key[-4:]}" if key else "",
+            "thesaurusConfigured": bool(thesaurus_key),
+            "dictionary": _mw_key_status(key, key_source),
+            "thesaurus": _mw_key_status(thesaurus_key, thesaurus_source),
         },
         "cacheCount": cache.count(),
     }
+
+
+def _validated_key(raw_key: Any) -> str:
+    key = str(raw_key or "").strip()
+    if not key:
+        return ""
+    if len(key) > 200 or re.search(r"\s", key):
+        raise ApiError(400, "invalid_key", "That doesn't look like a valid API key.")
+    return key
 
 
 def update_settings(payload: Dict[str, Any], cache: LookupCache) -> Dict[str, Any]:
@@ -447,17 +491,39 @@ def update_settings(payload: Dict[str, Any], cache: LookupCache) -> Dict[str, An
         if source not in VALID_SOURCES:
             raise ApiError(400, "invalid_source", "Unknown dictionary source.")
         saved["default_source"] = source
-    if payload.get("clearMwKey") is True:
+
+    keys_changed = False
+    if payload.get("clearMwKeys") is True:
+        if saved["mw_api_key"] or saved["mw_thesaurus_api_key"]:
+            keys_changed = True
         saved["mw_api_key"] = ""
-    if "mwApiKey" in payload:
-        raw_key = payload.get("mwApiKey")
-        if raw_key is not None and str(raw_key).strip():
-            key = str(raw_key).strip()
-            if len(key) > 200 or re.search(r"\s", key):
-                raise ApiError(400, "invalid_key", "That doesn't look like a valid API key.")
-            saved["mw_api_key"] = key
+        saved["mw_thesaurus_api_key"] = ""
+    if payload.get("clearMwKey") is True:
+        if saved["mw_api_key"]:
+            keys_changed = True
+        saved["mw_api_key"] = ""
+    if payload.get("clearMwThesaurusKey") is True:
+        if saved["mw_thesaurus_api_key"]:
+            keys_changed = True
+        saved["mw_thesaurus_api_key"] = ""
+
+    incoming_dictionary_key = _validated_key(payload.get("mwApiKey"))
+    incoming_thesaurus_key = _validated_key(payload.get("mwThesaurusApiKey"))
+    if incoming_dictionary_key and incoming_dictionary_key != saved["mw_api_key"]:
+        saved["mw_api_key"] = incoming_dictionary_key
+        keys_changed = True
+    if incoming_thesaurus_key and incoming_thesaurus_key != saved["mw_thesaurus_api_key"]:
+        saved["mw_thesaurus_api_key"] = incoming_thesaurus_key
+        keys_changed = True
+
     save_settings(saved)
-    return public_settings(cache)
+    # Definitions and thesaurus data are cached. A changed key should take effect
+    # immediately instead of serving results produced before the key was added.
+    if keys_changed:
+        cache.clear()
+    result = public_settings(cache)
+    result["cacheCleared"] = keys_changed
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -1004,18 +1070,82 @@ def parse_mw(payload: Any, word: str) -> Dict[str, Any]:
     }
 
 
-def lookup_mw(word: str, api_key: str) -> Dict[str, Any]:
+def _collect_wd_values(value: Any) -> List[str]:
+    """Collect the ``wd`` strings from the nested lists in the MW thesaurus JSON."""
+    out: List[str] = []
+    if isinstance(value, dict):
+        wd = value.get("wd")
+        if isinstance(wd, str):
+            out.append(wd)
+        for child in value.values():
+            if isinstance(child, (dict, list)):
+                out.extend(_collect_wd_values(child))
+    elif isinstance(value, (list, tuple)):
+        for child in value:
+            out.extend(_collect_wd_values(child))
+    return out
+
+
+def _collect_thesaurus_field(node: Any, field: str) -> List[str]:
+    out: List[str] = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == field:
+                out.extend(_collect_wd_values(value))
+            else:
+                out.extend(_collect_thesaurus_field(value, field))
+    elif isinstance(node, (list, tuple)):
+        for child in node:
+            out.extend(_collect_thesaurus_field(child, field))
+    return out
+
+
+def parse_mw_thesaurus(payload: Any, word: str) -> Tuple[List[str], List[str], bool]:
+    """Extract near words and opposites from the Collegiate Thesaurus response."""
+    if not isinstance(payload, list) or not payload:
+        return [], [], False
+    if all(isinstance(item, str) for item in payload):
+        return [], [], False
+
+    raw_synonyms: List[str] = []
+    raw_antonyms: List[str] = []
+    for entry in payload[:6]:
+        if not isinstance(entry, dict):
+            continue
+        meta = entry.get("meta") if isinstance(entry.get("meta"), dict) else {}
+        raw_synonyms.extend(as_string_list(flatten_strings(meta.get("syns"))))
+        raw_antonyms.extend(as_string_list(flatten_strings(meta.get("ants"))))
+        definition = entry.get("def")
+        raw_synonyms.extend(as_string_list(_collect_thesaurus_field(definition, "syn_list")))
+        raw_antonyms.extend(as_string_list(_collect_thesaurus_field(definition, "ant_list")))
+
+    synonyms = dedupe_words(raw_synonyms, exclude=[word], limit=18)
+    antonyms = dedupe_words(raw_antonyms, exclude=[word], limit=10)
+    return synonyms, antonyms, bool(synonyms or antonyms)
+
+
+def lookup_mw(word: str, api_key: str, thesaurus_key: str = "") -> Dict[str, Any]:
     if not api_key:
         raise ApiError(
             400,
             "mw_key_missing",
-            "Add a Merriam-Webster API key in Dictionary settings, or switch the source to Wiktionary.",
+            "Add a Merriam-Webster Dictionary key in Dictionary settings, or switch the source to Wiktionary.",
         )
     encoded_word = quote(word, safe="")
     url = MW_URL.format(word=encoded_word) + "?key=" + quote(api_key, safe="")
+    thesaurus_url = (
+        MW_THESAURUS_URL.format(word=encoded_word) + "?key=" + quote(thesaurus_key, safe="")
+        if thesaurus_key
+        else ""
+    )
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        dictionary_future = pool.submit(fetch_json, url, label="Merriam-Webster")
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        dictionary_future = pool.submit(fetch_json, url, label="Merriam-Webster Dictionary")
+        thesaurus_future = (
+            pool.submit(fetch_json, thesaurus_url, label="Merriam-Webster Thesaurus")
+            if thesaurus_url
+            else None
+        )
         synonyms_future = pool.submit(fetch_datamuse, word, "rel_syn", 12)
         antonyms_future = pool.submit(fetch_datamuse, word, "rel_ant", 8)
         related_future = pool.submit(fetch_datamuse, word, "ml", 10)
@@ -1028,7 +1158,7 @@ def lookup_mw(word: str, api_key: str) -> Dict[str, Any]:
                 raise ApiError(
                     400,
                     "mw_key_invalid",
-                    "Merriam-Webster rejected the API key. Check it in Dictionary settings.",
+                    "Merriam-Webster rejected the Dictionary API key. Check the keys in Dictionary settings.",
                 )
             if exc.status == 404:
                 raise ApiError(
@@ -1052,6 +1182,13 @@ def lookup_mw(word: str, api_key: str) -> Dict[str, Any]:
         datamuse_antonyms = _future_list(antonyms_future)
         datamuse_related = _future_list(related_future)
 
+        thesaurus_payload = None
+        if thesaurus_future is not None:
+            try:
+                thesaurus_payload = thesaurus_future.result()
+            except RemoteError:
+                thesaurus_payload = None
+
     if isinstance(payload, list) and payload and all(isinstance(item, str) for item in payload):
         suggestions = [clean_text(item) for item in payload if clean_text(item)][:5]
         raise ApiError(
@@ -1070,13 +1207,64 @@ def lookup_mw(word: str, api_key: str) -> Dict[str, Any]:
             f"Merriam-Webster has no usable entry for “{word}”.",
         )
 
+    thesaurus_synonyms: List[str] = []
+    thesaurus_antonyms: List[str] = []
+    thesaurus_used = False
+    if thesaurus_payload is not None:
+        try:
+            thesaurus_synonyms, thesaurus_antonyms, thesaurus_used = parse_mw_thesaurus(
+                thesaurus_payload, word
+            )
+        except Exception:
+            thesaurus_used = False
+
+    if thesaurus_used:
+        parsed["source"]["thesaurus"] = True
+        parsed["source"]["license"] = "Merriam-Webster Dictionary & Thesaurus"
+        # The dedicated Thesaurus reference is the authority for near/opposite
+        # words, so put its entries ahead of any dictionary metadata.
+        for sense in parsed.get("senses", []):
+            if not isinstance(sense, dict):
+                continue
+            sense["synonyms"] = dedupe_words(
+                thesaurus_synonyms,
+                sense.get("synonyms", []),
+                exclude=[word],
+                limit=14,
+            )
+            sense["antonyms"] = dedupe_words(
+                thesaurus_antonyms,
+                sense.get("antonyms", []),
+                exclude=[word],
+                limit=10,
+            )
+
+    combined_synonyms = dedupe_words(
+        thesaurus_synonyms,
+        datamuse_synonyms,
+        exclude=[word],
+        limit=12,
+    )
+    combined_antonyms = dedupe_words(
+        thesaurus_antonyms,
+        datamuse_antonyms,
+        exclude=[word],
+        limit=8,
+    )
+
     return enrich_lookup(
         parsed,
         word,
-        datamuse_synonyms,
-        datamuse_antonyms,
+        combined_synonyms,
+        combined_antonyms,
         datamuse_related,
     )
+
+
+def _mw_cache_namespace(dictionary_key: str, thesaurus_key: str) -> str:
+    """A non-reversible namespace fingerprint so new keys don't reuse stale data."""
+    digest = hashlib.sha256(f"{dictionary_key}\0{thesaurus_key}".encode("utf-8")).hexdigest()[:16]
+    return f"mw-{digest}"
 
 
 def lookup_word(raw_word: str, requested_source: str, refresh: bool, cache: LookupCache) -> Dict[str, Any]:
@@ -1085,6 +1273,7 @@ def lookup_word(raw_word: str, requested_source: str, refresh: bool, cache: Look
         raise ApiError(400, "invalid_source", "Unknown dictionary source.")
 
     key, _key_source = effective_mw_key()
+    thesaurus_key, _thesaurus_key_source = effective_mw_thesaurus_key()
     if requested_source == "auto":
         effective_source = "mw" if key else "wiktionary"
     elif requested_source == "mw":
@@ -1096,25 +1285,99 @@ def lookup_word(raw_word: str, requested_source: str, refresh: bool, cache: Look
         raise ApiError(
             400,
             "mw_key_missing",
-            "Add a Merriam-Webster API key in Dictionary settings, or switch the source to Wiktionary.",
+            "Add a Merriam-Webster Dictionary key in Dictionary settings, or switch the source to Wiktionary.",
         )
 
+    cache_source = (
+        _mw_cache_namespace(key, thesaurus_key) if effective_source == "mw" else effective_source
+    )
+
     if not refresh:
-        cached = cache.get(effective_source, word)
+        cached = cache.get(cache_source, word)
         if cached is not None:
             cached["cached"] = True
             cached["requestedSource"] = requested_source
             return cached
 
     if effective_source == "mw":
-        result = lookup_mw(word, key)
+        result = lookup_mw(word, key, thesaurus_key)
     else:
         result = lookup_wiktionary(word)
 
     result["cached"] = False
     result["requestedSource"] = requested_source
-    cache.put(effective_source, word, result)
+    cache.put(cache_source, word, result)
     return result
+
+
+def test_mw_reference(key: str, url_template: str, label: str, word: str = MW_TEST_WORD) -> Dict[str, Any]:
+    """Exercise one Merriam-Webster reference without saving or exposing the key."""
+    if not key:
+        return {
+            "ok": False,
+            "code": "missing_key",
+            "message": f"No {label} key is connected.",
+        }
+    url = url_template.format(word=quote(word, safe="")) + "?key=" + quote(key, safe="")
+    try:
+        payload = fetch_json(url, timeout=14, label=label)
+    except RemoteError as exc:
+        hint = str(getattr(exc, "body_hint", "")).casefold()
+        if exc.status in {401, 403} or "invalid api key" in hint or "not subscribed" in hint:
+            return {
+                "ok": False,
+                "code": "invalid_key",
+                "message": f"Merriam-Webster rejected the {label} key.",
+            }
+        if exc.status == 429:
+            return {
+                "ok": False,
+                "code": "rate_limited",
+                "message": f"{label} is rate limited right now. Try again shortly.",
+            }
+        return {
+            "ok": False,
+            "code": "unavailable",
+            "message": f"Could not reach {label}. Check the internet connection and try again.",
+        }
+    except Exception:
+        return {
+            "ok": False,
+            "code": "unexpected_response",
+            "message": f"{label} returned an unexpected response.",
+        }
+
+    if isinstance(payload, list):
+        return {
+            "ok": True,
+            "code": "ok",
+            "message": f"Connected to Merriam-Webster {label}.",
+        }
+    return {
+        "ok": False,
+        "code": "unexpected_response",
+        "message": f"{label} returned an unexpected response.",
+    }
+
+
+def test_mw_keys(dictionary_key: str, thesaurus_key: str) -> Dict[str, Any]:
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        dictionary_future = pool.submit(
+            test_mw_reference,
+            dictionary_key,
+            MW_URL,
+            "Collegiate Dictionary",
+        )
+        thesaurus_future = pool.submit(
+            test_mw_reference,
+            thesaurus_key,
+            MW_THESAURUS_URL,
+            "Collegiate Thesaurus",
+        )
+        return {
+            "dictionary": dictionary_future.result(),
+            "thesaurus": thesaurus_future.result(),
+        }
 
 
 # ---------------------------------------------------------------------------
@@ -1220,7 +1483,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
-        if parsed.path not in {"/api/settings", "/api/cache/clear"}:
+        if parsed.path not in {"/api/settings", "/api/cache/clear", "/api/mw-test"}:
             self.send_error_json(ApiError(404, "not_found", "Not found."))
             return
         try:
@@ -1243,6 +1506,12 @@ class Handler(BaseHTTPRequestHandler):
             if parsed.path == "/api/settings":
                 settings = update_settings(body, CACHE)
                 self.send_json(200, {"ok": True, **settings})
+            elif parsed.path == "/api/mw-test":
+                dictionary_key = _validated_key(body.get("dictionaryKey")) or effective_mw_key()[0]
+                thesaurus_key = (
+                    _validated_key(body.get("thesaurusKey")) or effective_mw_thesaurus_key()[0]
+                )
+                self.send_json(200, {"ok": True, **test_mw_keys(dictionary_key, thesaurus_key)})
             else:
                 CACHE.clear()
                 self.send_json(200, {"ok": True, "cacheCount": 0})

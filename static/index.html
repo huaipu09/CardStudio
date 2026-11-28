@@ -93,7 +93,7 @@
         <section class="sidebar-section maker-section">
           <span class="eyebrow">Quick make</span>
           <h2>Word list <span class="arrow">→</span> deck.</h2>
-          <p class="maker-intro">Paste a list and Cardstock will pull definitions, similar words and opposites for each one.</p>
+          <p class="maker-intro">Paste a list and Cardstock will pull definitions, near words and opposites for each one.</p>
           <label class="sr-only" for="wordInput">Words to add</label>
           <textarea id="wordInput" rows="5" spellcheck="false" placeholder="serendipity&#10;ephemeral&#10;resilient"></textarea>
           <div class="word-input-meta">
@@ -327,7 +327,7 @@
           </label>
           <div class="form-row form-row-2">
             <label class="field" for="efSynonyms">
-              <span>Similar words <em>comma separated</em></span>
+              <span>Near-synonyms <em>comma separated</em></span>
               <input id="efSynonyms" type="text" autocomplete="off" spellcheck="false" placeholder="luck, chance, fortune">
             </label>
             <label class="field" for="efAntonyms">
@@ -374,7 +374,7 @@
               <span class="source-choice-card">
                 <span class="radio-dot"></span>
                 <b>Auto</b>
-                <small>Merriam-Webster when connected, otherwise the free Wiktionary source.</small>
+                <small>Merriam-Webster when keys are set, otherwise the free Wiktionary source.</small>
               </span>
             </label>
             <label class="source-choice">
@@ -390,7 +390,7 @@
               <span class="source-choice-card">
                 <span class="radio-dot"></span>
                 <b>Merriam-Webster</b>
-                <small>The Collegiate Dictionary API. Requires a free Merriam-Webster developer key.</small>
+                <small>Dictionary definitions plus Thesaurus near and opposite words. Free Merriam-Webster developer keys are required.</small>
               </span>
             </label>
           </div>
@@ -398,18 +398,30 @@
 
         <section class="settings-section">
           <div class="settings-title-row">
-            <h3>Merriam-Webster key</h3>
-            <span class="status-pill" id="mwKeyStatusPill">Not connected</span>
+            <h3>Merriam-Webster keys</h3>
+            <span class="status-pill quiet" id="mwKeyStatusPill">Not connected</span>
           </div>
-          <p class="settings-copy">Your key is stored only on this computer, in the app's local data folder. It is never sent anywhere except to Merriam-Webster.</p>
-          <form class="key-field" id="settingsKeyForm" autocomplete="off">
+          <p class="settings-copy">The Collegiate Dictionary key supplies definitions. A separate Collegiate Thesaurus key supplies Merriam-Webster near and opposite words; without it, Datamuse fills those fields. Keys are optional, stored only on this computer, and sent only to Merriam-Webster.</p>
+          <form class="key-form" id="settingsKeyForm" autocomplete="off">
             <input type="text" name="username" value="merriam-webster" autocomplete="username" hidden>
-            <input id="mwKeyInput" type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste your API key">
-            <button class="btn btn-primary" type="submit" id="saveSettingsBtn">Save settings</button>
+            <label class="field key-entry" for="mwKeyInput">
+              <span>Collegiate Dictionary key <em>definitions</em></span>
+              <input id="mwKeyInput" type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste your Dictionary API key">
+            </label>
+            <label class="field key-entry" for="mwThesaurusKeyInput">
+              <span>Collegiate Thesaurus key <em>near &amp; opposite words</em></span>
+              <input id="mwThesaurusKeyInput" type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste your Thesaurus API key">
+            </label>
+            <div class="key-actions">
+              <button class="btn btn-outline" type="button" id="testMwKeysBtn">Test keys</button>
+              <button class="btn btn-primary" type="submit" id="saveSettingsBtn">Save settings</button>
+            </div>
           </form>
+          <div class="mw-test-results" id="mwTestResults" role="status" aria-live="polite" hidden></div>
           <div class="settings-links">
-            <a href="https://dictionaryapi.com/register/index" target="_blank" rel="noopener noreferrer">Get a free Merriam-Webster key ↗</a>
-            <button class="text-button" type="button" id="clearMwKeyBtn" hidden>Remove saved key</button>
+            <a href="https://dictionaryapi.com/register/index" target="_blank" rel="noopener noreferrer">Get free Merriam-Webster keys ↗</a>
+            <a href="https://dictionaryapi.com/products/api-collegiate-thesaurus" target="_blank" rel="noopener noreferrer">Thesaurus API details ↗</a>
+            <button class="text-button" type="button" id="clearMwKeyBtn" hidden>Remove saved keys</button>
           </div>
           <p class="settings-status" id="mwKeyStatus"></p>
         </section>
@@ -425,7 +437,7 @@
 
         <section class="settings-section sources-note">
           <h3>Data &amp; attribution</h3>
-          <p>Definition content is sourced from <a href="https://en.wiktionary.org/" target="_blank" rel="noopener noreferrer">Wiktionary</a> via <a href="https://freedictionaryapi.com/" target="_blank" rel="noopener noreferrer">FreeDictionaryAPI.com</a> under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>, or from <a href="https://www.merriam-webster.com/" target="_blank" rel="noopener noreferrer">Merriam-Webster</a> when a key is connected. Similar and opposite words are supplemented by <a href="https://www.datamuse.com/api/" target="_blank" rel="noopener noreferrer">Datamuse</a>. Please keep the source credit when printing or sharing cards.</p>
+          <p>Definition content is sourced from <a href="https://en.wiktionary.org/" target="_blank" rel="noopener noreferrer">Wiktionary</a> via <a href="https://freedictionaryapi.com/" target="_blank" rel="noopener noreferrer">FreeDictionaryAPI.com</a> under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>, or from <a href="https://www.merriam-webster.com/" target="_blank" rel="noopener noreferrer">Merriam-Webster</a> when keys are connected. Near and opposite words can come from the Merriam-Webster Collegiate Thesaurus and are supplemented by <a href="https://www.datamuse.com/api/" target="_blank" rel="noopener noreferrer">Datamuse</a>. Please keep the source credit when printing or sharing cards.</p>
         </section>
       </div>
     </div>
@@ -498,7 +510,7 @@
         <div class="checkbox-list">
           <label class="checkbox"><input type="checkbox" id="printPhonetic"><span>Pronunciation</span></label>
           <label class="checkbox"><input type="checkbox" id="printExample"><span>Example sentence</span></label>
-          <label class="checkbox"><input type="checkbox" id="printSynonyms"><span>Similar words</span></label>
+          <label class="checkbox"><input type="checkbox" id="printSynonyms"><span>Near words</span></label>
           <label class="checkbox"><input type="checkbox" id="printAntonyms"><span>Opposite words</span></label>
           <label class="checkbox"><input type="checkbox" id="printSource"><span>Source credit on card</span></label>
           <label class="checkbox"><input type="checkbox" id="printCutGuides"><span>Cut guides</span></label>
@@ -515,7 +527,7 @@
           </select>
         </label>
         <p class="ps-help" id="printMirrorHelp">For two-sided printing, set your printer to double-sided and match this setting. Printing manually? Print odd pages first, then even pages.</p>
-        <p class="ps-help" id="printModeHelp">Fold with the printed side facing out. Your browser's print dialog can save the result as a PDF.</p>
+        <p class="ps-help" id="printModeHelp">Fronts show the headword. Backs carry the definition plus near and opposite words. Print double-sided, or print odd pages and then even pages.</p>
         <div class="ps-warning" id="printFitWarning" hidden></div>
         <div class="ps-count" id="printCount">0 cards · 0 sheets</div>
         <p class="ps-footnote">Set margins to “None”, scale to 100%, and turn off browser headers and footers. Keep the source credit visible when sharing.</p>
