@@ -1,4 +1,4 @@
-# Cardstudio
+# CardStudio
 
 A small, local flashcard studio for turning word lists into beautifully typeset,
 printable study cards. Definitions come from real dictionary sources — never a
