@@ -4,20 +4,20 @@ A small, local flashcard studio for turning word lists into beautifully typeset,
 printable study cards. Definitions come from real dictionary sources — never a
 language model — with near and opposite words for context.
 
-Cardstock runs as a tiny Python web app and keeps your decks in the browser. It
+CardStudio runs as a tiny Python web app and keeps your decks in the browser. It
 has **no pip dependencies** and does not need Node.
 
 ---
 
 ## Run it
 
-**Easiest:** double-click **Start Cardstock.command** in Finder. A Terminal
+**Easiest:** double-click **Start CardStudio.command** in Finder. A Terminal
 window will open and the app will launch in your browser.
 
 Or from Terminal:
 
 ```bash
-cd path/to/FlashCards
+cd path/to/CardStudio
 python3 app.py
 ```
 
@@ -59,7 +59,7 @@ python3 app.py --host 0.0.0.0    # only if you intentionally want LAN access
 
 - Add many words at once; duplicate words are skipped.
 - **To define** filter + **Retry missing** for lookups that need another try.
-- Import a CSV or a Cardstock JSON file.
+- Import a CSV or a CardStudio JSON file.
 - Export a deck as CSV or JSON for backup or further processing, or back up all
   decks at once with **Export → Back up all decks**.
 - Download a standalone printable HTML file that opens and prints without the
@@ -169,7 +169,7 @@ zero page margins.
 
 You can also use **Export → Download printable HTML** to get a self-contained
 printable file. That file includes its own fitting and print CSS and can be
-opened later without Cardstock.
+opened later without CardStudio.
 
 ---
 
@@ -194,8 +194,8 @@ attribution, and card order — and can be imported again.
 ## Files and local data
 
 ```
-FlashCards/
-├── Start Cardstock.command # double-click launcher (macOS)
+CardStudio/
+├── Start CardStudio.command # double-click launcher (macOS)
 ├── app.py                  # dependency-free Python server + dictionary proxy
 ├── static/
 │   ├── index.html
@@ -211,13 +211,19 @@ FlashCards/
 └── README.md
 ```
 
-Your decks live in the browser’s `localStorage`. If you clear site data or change
-browsers, they will not follow you — export a JSON backup for anything
-important. The server cache is safe to clear from **Dictionary → Local lookup
+Your decks live in the browser’s `localStorage`. Existing decks from the earlier
+“Cardstock” build are migrated automatically to the CardStudio storage key. If
+you clear site data or change browsers, decks will not follow you — export a JSON
+backup for anything important. The server cache is safe to clear from **Dictionary → Local lookup
 cache**.
 
 `data/`, Python bytecode, virtual environments, `.env` files, and macOS metadata
 are ignored by Git. No API key is present in any tracked source file.
+
+> If you upload through GitHub’s web interface instead of `git`, do **not** select
+> the local `data/` folder. It contains the server cache and, once you use the
+> app, your saved API keys. The `.gitignore` file only protects you when changes
+> are committed through Git.
 
 ### Tests
 
@@ -249,7 +255,7 @@ keys** in the running app.
 - **Print layout is shifted.** Set margins to *None*, scale to *100%*, and make
   sure the duplex alignment option matches the printer’s “flip on long/short
   edge” setting.
-- **Port already in use.** Cardstock tries the next 20 ports automatically, or
+- **Port already in use.** CardStudio tries the next 20 ports automatically, or
   pass `--port`.
 
 ---
@@ -261,4 +267,4 @@ keys** in the running app.
 - Near/opposite word enrichment: Datamuse and the optional Merriam-Webster
   Collegiate Thesaurus.
 - Optional definitions: Merriam-Webster Collegiate Dictionary API.
-- UI and print design: Cardstock.
+- UI and print design: CardStudio.

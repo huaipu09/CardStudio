@@ -5,7 +5,8 @@
      Constants and small helpers
      ======================================================================== */
 
-  const STORAGE_KEY = "cardstock.v1";
+  const STORAGE_KEY = "cardstudio.v1";
+  const LEGACY_STORAGE_KEYS = ["cardstock.v1"];
   const DATA_VERSION = 1;
   const MAX_WORD_LENGTH = 64;
   const PAPER = {
@@ -92,7 +93,7 @@
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "");
-    return text || "cardstock";
+    return text || "cardstudio";
   };
 
   const debounce = (fn, delay = 120) => {
@@ -275,8 +276,19 @@
   function loadData() {
     const warnings = [];
     let raw = null;
+    let legacyKeyUsed = null;
     try {
       raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        for (const legacyKey of LEGACY_STORAGE_KEYS) {
+          const legacyRaw = localStorage.getItem(legacyKey);
+          if (legacyRaw) {
+            raw = legacyRaw;
+            legacyKeyUsed = legacyKey;
+            break;
+          }
+        }
+      }
     } catch {
       warnings.push("This browser is not allowing local storage, so cards may not be saved.");
       return { data: freshData(), warnings };
@@ -299,6 +311,13 @@
         source: ["auto", "wiktionary", "mw"].includes(prefsRaw.source) ? prefsRaw.source : null,
         print: sanitizePrintPrefs(prefsRaw.print),
       };
+      if (legacyKeyUsed) {
+        try {
+          localStorage.setItem(STORAGE_KEY, raw);
+        } catch {
+          /* the existing legacy copy remains usable */
+        }
+      }
       return {
         data: {
           version: DATA_VERSION,
@@ -587,12 +606,12 @@
     }
 
     const timer = window.setTimeout(() => removeToast(toast), timeout);
-    toast._cardstockTimer = timer;
+    toast._cardstudioTimer = timer;
   }
 
   function removeToast(toast) {
     if (!toast || !toast.isConnected) return;
-    window.clearTimeout(toast._cardstockTimer);
+    window.clearTimeout(toast._cardstudioTimer);
     toast.style.opacity = "0";
     toast.style.transform = "translateY(5px)";
     window.setTimeout(() => toast.remove(), 150);
@@ -830,7 +849,7 @@
       });
     } catch (error) {
       if (error?.name === "AbortError") throw error;
-      const networkError = new Error("Could not reach the local dictionary service. Is Cardstock still running?");
+      const networkError = new Error("Could not reach the local dictionary service. Is CardStudio still running?");
       networkError.isNetwork = true;
       throw networkError;
     }
@@ -900,7 +919,7 @@
     dom.deckMeta.textContent = meta;
     dom.printDeckBtn.disabled = total === 0;
     dom.printDeckBtn.title = total === 0 ? "Add a card before printing" : "Print this deck";
-    document.title = state.printOpen ? `${deck.title} — Cardstock` : `${deck.title} · Cardstock`;
+    document.title = state.printOpen ? `${deck.title} — CardStudio` : `${deck.title} · CardStudio`;
   }
 
   function renderCounts() {
@@ -2312,7 +2331,7 @@
       return;
     }
     const payload = {
-      app: "cardstock",
+      app: "cardstudio",
       version: DATA_VERSION,
       exportedAt: nowIso(),
       deck,
@@ -2328,14 +2347,14 @@
   function downloadAllDecksJSON() {
     if (guardBatch()) return;
     const payload = {
-      app: "cardstock",
+      app: "cardstudio",
       version: DATA_VERSION,
       exportedAt: nowIso(),
       decks: state.data.decks,
     };
     downloadBlob(
       new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" }),
-      `cardstock-backup-${new Date().toISOString().slice(0, 10)}.json`
+      `cardstudio-backup-${new Date().toISOString().slice(0, 10)}.json`
     );
     closeMenus();
     showToast("Backup of all decks downloaded.", { type: "success", timeout: 3000 });
@@ -2640,7 +2659,7 @@
       ),
     ];
     if (otherLabels.length) parts.push(otherLabels.join(", "));
-    if (!parts.length) return "Definitions: custom · Cardstock";
+    if (!parts.length) return "Definitions: custom · CardStudio";
     const usedDatamuse = sources.some((source) =>
       /FreeDictionaryAPI|dictionaryapi\.dev|Merriam-Webster/i.test(source.via || "")
     );
@@ -3035,7 +3054,7 @@
     if ("inert" in dom.app) dom.app.inert = true;
     syncPrintControls();
     renderPrintPreview();
-    document.title = `${deck.title} — Cardstock`;
+    document.title = `${deck.title} — CardStudio`;
     window.requestAnimationFrame(() => {
       updatePrintStageScale();
       dom.closePrintBtn.focus({ preventScroll: true });
@@ -3089,7 +3108,7 @@
     const paper = PAPER[state.print.paper] || PAPER.a4;
     try {
       const css = await getStylesheetText();
-      const title = escapeHTML(`${deck.title} — Cardstock`);
+      const title = escapeHTML(`${deck.title} — CardStudio`);
       const standalone = `<!doctype html>
 <html lang="en">
 <head>
@@ -3241,7 +3260,7 @@
       deck.title = cleanText(dom.deckTitle.value, 120);
       touchDeck(deck);
       renderDecks();
-      document.title = `${deck.title || "Untitled deck"} · Cardstock`;
+      document.title = `${deck.title || "Untitled deck"} · CardStudio`;
       scheduleSave(280);
     });
     dom.deckTitle.addEventListener("blur", () => {

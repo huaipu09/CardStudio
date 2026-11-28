@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cardstock — a tiny local flashcard studio.
+"""CardStudio — a tiny local flashcard studio.
 
 The app is intentionally dependency-free: a small Python HTTP server serves the
 browser UI, proxies dictionary lookups, and caches results in a local SQLite
@@ -43,7 +43,7 @@ MW_URL = "https://dictionaryapi.com/api/v3/references/collegiate/json/{word}"
 MW_THESAURUS_URL = "https://dictionaryapi.com/api/v3/references/thesaurus/json/{word}"
 MW_TEST_WORD = "happy"
 
-USER_AGENT = "Cardstock/1.0 (local flashcard studio)"
+USER_AGENT = "CardStudio/1.0 (local flashcard studio)"
 MAX_RESPONSE_BYTES = 6 * 1024 * 1024
 CACHE_VERSION = 1
 CACHE_TTL_SECONDS = 30 * 24 * 60 * 60
@@ -1398,10 +1398,10 @@ MIME_TYPES = {
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version = "Cardstock/1.0"
+    server_version = "CardStudio/1.0"
 
     def log_message(self, fmt: str, *args: Any) -> None:
-        if os.environ.get("CARDSTOCK_DEBUG"):
+        if os.environ.get("CARDSTUDIO_DEBUG"):
             super().log_message(fmt, *args)
 
     def _common_headers(self) -> None:
@@ -1440,7 +1440,7 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         if path == "/api/health":
-            self.send_json(200, {"ok": True, "service": "cardstock"})
+            self.send_json(200, {"ok": True, "service": "cardstudio"})
             return
         if path == "/api/lookup":
             params = parse_qs(parsed.query)
@@ -1546,17 +1546,17 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(content)
 
 
-class CardstockServer(ThreadingHTTPServer):
+class CardStudioServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
 
-def create_server(host: str, requested_port: int) -> Tuple[CardstockServer, int]:
+def create_server(host: str, requested_port: int) -> Tuple[CardStudioServer, int]:
     last_error: Optional[OSError] = None
     for offset in range(20):
         port = requested_port + offset if requested_port else 0
         try:
-            server = CardstockServer((host, port), Handler)
+            server = CardStudioServer((host, port), Handler)
             return server, int(server.server_address[1])
         except OSError as exc:
             last_error = exc
@@ -1567,7 +1567,7 @@ def create_server(host: str, requested_port: int) -> Tuple[CardstockServer, int]
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run the Cardstock flashcard studio.")
+    parser = argparse.ArgumentParser(description="Run the CardStudio flashcard studio.")
     parser.add_argument("--host", default="127.0.0.1", help="Host to bind to (default: 127.0.0.1).")
     parser.add_argument("--port", type=int, default=8765, help="Preferred port (default: 8765).")
     parser.add_argument("--no-open", action="store_true", help="Do not open a browser window.")
@@ -1581,7 +1581,7 @@ def main() -> int:
     url = f"http://{display_host}:{port}/"
 
     print("")
-    print("  Cardstock · flashcard studio")
+    print("  CardStudio · flashcard studio")
     print(f"  Running at {url}")
     print("  Press Ctrl-C to stop.")
     print("")
@@ -1592,7 +1592,7 @@ def main() -> int:
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\n  Stopping Cardstock.")
+        print("\n  Stopping CardStudio.")
     finally:
         server.server_close()
     return 0
